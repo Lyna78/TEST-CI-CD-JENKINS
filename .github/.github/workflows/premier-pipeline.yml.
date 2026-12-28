@@ -1,0 +1,45 @@
+name: Pipeline de découverte et d'essais
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch: # Permet un lancement manuel
+
+jobs:
+  decouverte-et-tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. Récupération du code
+        uses: actions/checkout@v4
+
+      - name: 2. Configuration de Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: 3. Installation des dépendances
+        run: npm ci
+
+      - name: 4. Découverte des fichiers d'essais
+        id: discover
+        run: |
+          echo "Fichiers d'essais détectés :"
+          find tests cypress/e2e -type f \( -name "*.spec.*" -o -name "*.cy.*" \) 2>/dev/null || echo "Aucun fichier trouvé"
+
+      - name: 5. Installation des navigateurs (Playwright)
+        run: npx playwright install --with-deps
+
+      - name: 6. Exécution des essais
+        run: npx playwright test --list && npx playwright test
+        # Pour Cypress, remplace par : npx cypress run
+
+      - name: 7. Sauvegarde du rapport
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-essais
+          path: playwright-report/ # ou cypress/screenshots/ pour Cypress
+          retention-days: 7
